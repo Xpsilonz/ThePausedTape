@@ -1,0 +1,18 @@
+{
+  "id": "placeholder",
+  "_note": "PLACEHOLDER: every text here is temporary test text, not story content.",
+  "sides": {
+    "A": {
+      "length": 120,
+      "label": { "title": "ชื่อม้วน (ชั่วคราว)", "notes": "ฉลากด้าน A · ข้อความทดสอบ" },
+      "hidden": [
+        { "mode": "fastForward", "from": 40, "to": 55, "text": "[ข้อความซ่อน · ทดสอบ]" }
+      ]
+    },
+    "B": {
+      "length": 120,
+      "label": { "title": "ชื่อม้วน (ชั่วคราว)", "notes": "ฉลากด้าน B · ข้อความทดสอบ" },
+      "hidden": []
+    }
+  }
+}

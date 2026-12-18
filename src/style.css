@@ -21,3 +21,43 @@ html, body {
 }
 
 canvas { display: block; }
+
+/* ---------- HUD (2D text over the 3D view) ---------- */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none; /* let clicks pass through to the 3D canvas */
+}
+
+.hud-hidden {
+  position: absolute;
+  top: 18%;
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-hand);
+  font-size: clamp(1.4rem, 3vw, 2.4rem);
+  color: #f1e3c0;
+  text-shadow: 0 0 12px rgba(255, 200, 140, 0.6);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.hud-hidden.show {
+  opacity: 1;
+  animation: flicker 0.12s steps(2) infinite; /* jittery, like a sped-up tape */
+}
+@keyframes flicker {
+  0%   { transform: translateX(-2px); opacity: 0.85; }
+  100% { transform: translateX(2px);  opacity: 1; }
+}
+
+.hud-toast {
+  position: absolute;
+  bottom: 8%;
+  width: 100%;
+  text-align: center;
+  font-size: 1.1rem;
+  color: #d8d2c4;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.hud-toast.show { opacity: 0.9; }

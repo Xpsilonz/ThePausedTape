@@ -13,29 +13,55 @@ import * as THREE from 'three';
 import { createStage } from './scene.js';
 import { buildRoom } from './room.js';
 import { addLighting } from './lighting.js';
-import { loadFonts, FONTS } from './fonts.js';
-import { makeLabelTexture } from './labelTexture.js';
+import { loadFonts } from './fonts.js';
+import { loadCassette, applyLabels, heightOf } from './cassette.js';
+import { loadPlayer } from './player.js';
+import { loadTape, loadUIText } from './content.js';
+import { createClicker } from './interaction.js';
+import { updateTweens } from './tween.js';
+import { setHiddenMessage, showToast } from './hud.js';
 
 // Fonts first: textures drawn before this would have broken Thai text.
 await loadFonts();
 
 const stage = createStage(document.getElementById('app'));
-const { cassette } = buildRoom(stage.scene);
-addLighting(stage.scene, cassette);
+const { scene, camera, renderer } = stage;
+const anisotropy = renderer.capabilities.getMaxAnisotropy();
+const { tableTopY } = buildRoom(scene);
 
-// TEMPORARY test label on top of the placeholder box (proves fonts → canvas → texture works).
-// Phase 2 replaces this with real Side A / Side B labels.
-const label = makeLabelTexture('ทดสอบฉลาก น้ำ ปู่ · Side A', {
-  width: 512, height: 322,           // same shape as the box top (10 × 6.3 cm)
-  font: FONTS.hand,
-});
-label.anisotropy = stage.renderer.capabilities.getMaxAnisotropy(); // keeps it sharp at an angle
-// A box has 6 materials, one per face, in the order: +x, -x, +y (top), -y, +z, -z
-const body = cassette.material;
-const top = new THREE.MeshStandardMaterial({ map: label, roughness: 0.8 });
-cassette.material = [body, body, top, body, body, body];
+// Load content and models at the same time.
+const [ui, tape, cassette] = await Promise.all([
+  loadUIText('th'),
+  loadTape('placeholder'),
+  loadCassette(),
+]);
+const deck = await loadPlayer({ ui, anisotropy });
 
-// Spin the placeholder slowly to show the render loop is running.
+// Cassette lies on the table to the left, Side A up. Player sits to the right.
+applyLabels(cassette, tape, anisotropy);
+cassette.root.position.set(-0.13, tableTopY + heightOf(cassette.root) / 2, 0.05);
+deck.root.position.set(0.06, tableTopY, -0.02); // player's origin is at its base
+scene.add(cassette.root, deck.root);
+
+// The lamp aims at a fixed point on the table between the two.
+const lampFocus = new THREE.Object3D();
+lampFocus.position.set(-0.02, tableTopY, 0);
+scene.add(lampFocus);
+addLighting(scene, lampFocus);
+
+// ---------- Clicking ----------
+const clicker = createClicker(camera, renderer.domElement);
+// Click the cassette on the table to put it into the player (only while it's out).
+clicker.add(cassette.root, () => deck.insert(cassette, tape, 'A'), () => !deck.tape && !deck.busy);
+// Click a key to press it.
+for (const [name, key] of Object.entries(deck.keys)) {
+  clicker.add(key.mesh, () => deck.press(name));
+}
+deck.onMessage = showToast;
+
+// ---------- Every frame ----------
 stage.onUpdate((dt) => {
-  cassette.rotation.y += dt * 0.5;
+  updateTweens(dt);
+  deck.update(dt);
+  setHiddenMessage(deck.hiddenMessage());
 });

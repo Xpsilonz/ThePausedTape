@@ -1,4 +1,4 @@
-// Placeholder room: floor, back wall, a table and a cassette-sized box.
+// Placeholder room: floor, back wall and a table.
 // Simple shapes for now; they can be swapped for GLB models later.
 import * as THREE from 'three';
 
@@ -36,14 +36,6 @@ export function buildRoom(scene) {
   }
   scene.add(table);
 
-  // Placeholder cassette: a real cassette is about 10 × 6.3 × 1.2 cm
-  const cassette = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 0.012, 0.063),
-    new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.5 })
-  );
-  cassette.position.set(0, 0.75 + 0.006, 0); // resting on the tabletop
-  cassette.castShadow = true;
-  scene.add(cassette);
-
-  return { cassette };
+  // Height of the tabletop surface, so other objects can rest on it.
+  return { tableTopY: 0.75 };
 }
