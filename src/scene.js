@@ -8,6 +8,7 @@ export function createStage(container) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // sharp, but capped for speed
   renderer.toneMapping = THREE.ACESFilmicToneMapping;           // film-like contrast
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // filtered shadows; edge blur is set per light (shadow.radius)
   container.appendChild(renderer.domElement);
 
   // Scene: the container for everything in the 3D world.
