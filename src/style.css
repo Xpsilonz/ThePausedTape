@@ -1,3 +1,9 @@
+/* Change fonts here: the whole game reads these two variables. */
+:root {
+  --font-body: 'IBM Plex Sans Thai', 'Noto Sans Thai', sans-serif;
+  --font-hand: 'Mali', cursive;
+}
+
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 html, body {
@@ -6,10 +12,12 @@ html, body {
   overflow: hidden;
   background: #0a0908;
   color: #d8d2c4;
-  font-family: sans-serif;
+  font-family: var(--font-body);
 }
 
 #app {
   width: 100%;
   height: 100%;
 }
+
+canvas { display: block; }
