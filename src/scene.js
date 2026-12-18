@@ -33,9 +33,11 @@ export function createStage(container) {
 
   // Render loop: redraw every frame. Other code can register per-frame updates.
   const updaters = [];
-  const clock = new THREE.Clock();
-  renderer.setAnimationLoop(() => {
-    const dt = clock.getDelta(); // seconds since the last frame
+  const timer = new THREE.Timer();
+  timer.connect(document); // pauses time while the tab is hidden, so nothing jumps when you come back
+  renderer.setAnimationLoop((timestamp) => {
+    timer.update(timestamp);
+    const dt = timer.getDelta(); // seconds since the last frame
     for (const fn of updaters) fn(dt);
     renderer.render(scene, camera);
   });

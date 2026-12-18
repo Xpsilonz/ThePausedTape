@@ -44,8 +44,8 @@ Visual direction: photorealistic vintage analog look. Worn plastic, handwritten 
 - Function comes before looks.
 
 ## Roadmap (current phase in bold)
-1. **Technical foundation**: Vite + Three.js, Thai fonts, dark scene with lighting
-2. Placeholder 3D cassette: box body, two separately rotating reels, Thai labels on A and B
+1. Technical foundation: Vite + Three.js, Thai fonts, dark scene with lighting ✔
+2. **Placeholder 3D cassette**: box body, two separately rotating reels, Thai labels on A and B
 3. Inspection: drag to rotate, flip sides, scroll or pinch to zoom, find clues
 4. Audio and subtitles: Play / Pause / FF / Rewind, segmented tapes that auto-pause, Rewind lock and unlock, synced Thai subtitles, transcript backlog
 5. Artifact events: timed events in the tape JSON make objects appear (e.g. a newspaper), starting as a zoomable 2D overlay. Example: `{ "time": 42.5, "type": "showArtifact", "id": "newspaper_p15" }`
