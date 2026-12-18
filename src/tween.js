@@ -21,3 +21,18 @@ export function updateTweens(dt) {
     }
   }
 }
+
+// Smoothly move + turn an object to a new pose (in its parent's space).
+// lift > 0 makes it arc upwards on the way, like being carried by hand.
+export function flyTo(object, toPos, toQuat = object.quaternion, { seconds = 0.9, lift = 0.06 } = {}) {
+  const fromPos = object.position.clone();
+  const fromQuat = object.quaternion.clone();
+  const endPos = toPos.clone();
+  const endQuat = toQuat.clone();
+  return tween(seconds, (k) => {
+    object.position.lerpVectors(fromPos, endPos, k);
+    object.position.y += lift * Math.sin(Math.PI * k);
+    // "slerp" = smooth blend between two rotations
+    object.quaternion.slerpQuaternions(fromQuat, endQuat, k);
+  });
+}

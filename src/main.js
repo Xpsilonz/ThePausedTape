@@ -19,7 +19,8 @@ import { loadPlayer } from './player.js';
 import { loadTape, loadUIText } from './content.js';
 import { createClicker } from './interaction.js';
 import { updateTweens } from './tween.js';
-import { setHiddenMessage, showToast } from './hud.js';
+import { setHiddenMessage, showToast, createInspectPanel, hideLoading } from './hud.js';
+import { createInspector } from './inspect.js';
 
 // Fonts first: textures drawn before this would have broken Thai text.
 await loadFonts();
@@ -39,7 +40,10 @@ const deck = await loadPlayer({ ui, anisotropy });
 
 // Cassette lies on the table to the left, Side A up. Player sits to the right.
 applyLabels(cassette, tape, anisotropy);
-cassette.root.position.set(-0.13, tableTopY + heightOf(cassette.root) / 2, 0.05);
+// The cassette's spot on the table: where it starts, and where it goes back to.
+const tableSpot = new THREE.Vector3(-0.13, tableTopY + heightOf(cassette.root) / 2, 0.05);
+cassette.root.position.copy(tableSpot);
+deck.tableSpot = tableSpot;
 deck.root.position.set(0.06, tableTopY, -0.02); // player's origin is at its base
 scene.add(cassette.root, deck.root);
 
@@ -51,8 +55,12 @@ addLighting(scene, lampFocus);
 
 // ---------- Clicking ----------
 const clicker = createClicker(camera, renderer.domElement);
-// Click the cassette on the table to put it into the player (only while it's out).
-clicker.add(cassette.root, () => deck.insert(cassette, tape, 'A'), () => !deck.tape && !deck.busy);
+const inspector = createInspector({
+  scene, camera, canvas: renderer.domElement, cassette, deck, tape, tableSpot, clicker,
+  panel: createInspectPanel(ui.inspect),
+});
+// Click the cassette on the table to pick it up (only while it's not in the player).
+clicker.add(cassette.root, () => inspector.pickUp(), () => !deck.tape && !deck.busy);
 // Click a key to press it.
 for (const [name, key] of Object.entries(deck.keys)) {
   clicker.add(key.mesh, () => deck.press(name));
@@ -65,3 +73,5 @@ stage.onUpdate((dt) => {
   deck.update(dt);
   setHiddenMessage(deck.hiddenMessage());
 });
+
+hideLoading(); // everything is ready

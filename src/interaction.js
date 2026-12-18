@@ -8,7 +8,10 @@ export function createClicker(camera, canvas) {
   const pointer = new THREE.Vector2();
   const targets = new Map(); // object → { onClick, enabled() }
 
+  let enabled = true;
+
   function findTarget(event) {
+    if (!enabled) return null;
     // Pointer position in "normalized device coordinates": -1..1 across the canvas.
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -27,11 +30,14 @@ export function createClicker(camera, canvas) {
   }
 
   canvas.addEventListener('pointermove', (e) => {
+    if (!enabled) return; // someone else (e.g. inspection) owns the cursor right now
     canvas.style.cursor = findTarget(e) ? 'pointer' : '';
   });
   canvas.addEventListener('click', (e) => findTarget(e)?.onClick());
 
   return {
+    // Turn all clicking off, e.g. while holding something up close.
+    setEnabled(on) { enabled = on; if (!on) canvas.style.cursor = ''; },
     // enabled: optional function; when it returns false the object ignores clicks.
     add(object, onClick, enabled = () => true) {
       targets.set(object, { onClick, enabled });

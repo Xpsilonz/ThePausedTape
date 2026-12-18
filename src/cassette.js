@@ -56,6 +56,23 @@ export function applyLabels(cassette, tape, anisotropy = 1) {
   }
 }
 
+// Rotation that puts a side face-up. A quaternion is Three.js's way of storing a rotation.
+// Side B = turned 180° around the cassette's long-edge-to-long-edge axis (like turning a page),
+// which is how the Side B label was laid out in Blender.
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+export function sideQuaternion(side) {
+  return side === 'B'
+    ? new THREE.Quaternion().setFromAxisAngle(Z_AXIS, Math.PI)
+    : new THREE.Quaternion();
+}
+
+// Which side faces a world direction? (Side A's face points along the cassette's local +Y.)
+export function sideFacing(cassette, direction) {
+  const faceA = new THREE.Vector3(0, 1, 0)
+    .applyQuaternion(cassette.root.getWorldQuaternion(new THREE.Quaternion()));
+  return faceA.dot(direction) >= 0 ? 'A' : 'B';
+}
+
 // Bounding-box helper: how tall the model is, so it can sit on a surface.
 export function heightOf(object) {
   return new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3()).y;

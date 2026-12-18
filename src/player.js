@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeKeyCap, makeCounter } from './labelTexture.js';
-import { spinReels } from './cassette.js';
-import { tween } from './tween.js';
+import { spinReels, sideQuaternion } from './cassette.js';
+import { tween, flyTo } from './tween.js';
 
 const MODEL_URL = '/models/player.glb';
 const KEYS = ['Rec', 'Play', 'Rewind', 'FastForward', 'StopEject', 'Pause'];
@@ -102,21 +102,15 @@ export async function loadPlayer({ ui, anisotropy = 1 }) {
   const openDoor = (open) =>
     tween(0.35, (k) => { door.rotation.x = open ? DOOR_OPEN * k : DOOR_OPEN * (1 - k); });
 
-  // Moves an object in world space from its current position to `to`, lifting over the top.
-  function flyTo(object, to, lift = 0.06) {
-    const from = object.position.clone();
-    return tween(0.9, (k) => {
-      object.position.lerpVectors(from, to, k);
-      object.position.y += lift * Math.sin(Math.PI * k); // arc up and over
-    });
-  }
-
+  // Insert from wherever the cassette is now (the table or your hand), with `side` facing up.
   deck.insert = async (cassette, data, side = 'A') => {
     if (deck.busy || deck.tape) return;
     deck.busy = true;
-    deck.restPosition = cassette.root.position.clone(); // where to put it back on eject
+    root.parent.attach(cassette.root); // work in room space during the move
     await openDoor(true);
-    await flyTo(cassette.root, slot.getWorldPosition(new THREE.Vector3()));
+    const slotPos = slot.getWorldPosition(new THREE.Vector3());
+    const slotQuat = slot.getWorldQuaternion(new THREE.Quaternion()).multiply(sideQuaternion(side));
+    await flyTo(cassette.root, slotPos, slotQuat);
     slot.attach(cassette.root); // now it moves with the player
     await openDoor(false);
     deck.tape = { cassette, data, side };
@@ -125,13 +119,14 @@ export async function loadPlayer({ ui, anisotropy = 1 }) {
     deck.busy = false;
   };
 
+  // Eject back onto the table, keeping the same side up. main.js sets deck.tableSpot.
   async function eject() {
     deck.busy = true;
     const { cassette } = deck.tape;
     stop();
     await openDoor(true);
     root.parent.attach(cassette.root); // back to the room
-    await flyTo(cassette.root, deck.restPosition);
+    await flyTo(cassette.root, deck.tableSpot);
     await openDoor(false);
     deck.tape = null;
     deck.busy = false;
