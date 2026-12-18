@@ -22,6 +22,8 @@ import { updateTweens } from './tween.js';
 import { setHiddenMessage, showToast, createInspectPanel, hideLoading } from './hud.js';
 import { createInspector } from './inspect.js';
 import { createMemoryRetrieval } from './memory.js';
+import { createTapeAudio } from './tapeAudio.js';
+import { createSubtitles } from './subtitles.js';
 
 // Fonts first: textures drawn before this would have broken Thai text.
 await loadFonts();
@@ -69,6 +71,15 @@ for (const [name, key] of Object.entries(deck.keys)) {
 }
 deck.onMessage = showToast;
 
+// ---------- Sound and subtitles ----------
+const tapeAudio = createTapeAudio();
+// Browsers block sound until the player interacts; the first click or key press unlocks it.
+window.addEventListener('pointerdown', tapeAudio.unlock, { once: true });
+window.addEventListener('keydown', tapeAudio.unlock, { once: true });
+deck.onKey = tapeAudio.click;
+deck.audioTime = tapeAudio.time;
+const subtitles = createSubtitles();
+
 // ---------- Retrieve a memory (clue codes) ----------
 createMemoryRetrieval({
   text: ui.memory,
@@ -79,7 +90,9 @@ createMemoryRetrieval({
 // ---------- Every frame ----------
 stage.onUpdate((dt) => {
   updateTweens(dt);
-  deck.update(dt);
+  tapeAudio.sync(deck); // start/stop the sound to match the deck...
+  deck.update(dt);      // ...then move the tape, following the sound's clock
+  subtitles.update(deck);
   setHiddenMessage(deck.hiddenMessage());
 });
 

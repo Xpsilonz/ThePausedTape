@@ -3,6 +3,13 @@
 //
 // The deck is a small "state machine": it is always in exactly one mode
 // (stopped / play / fastForward / rewind), and each key press moves it to another mode.
+//
+// Segments: a tape side is split into recordings with blank tape between them
+// (see "segments" in the tape JSON). Like the music-search feature on 90s decks:
+//  - Play stops by itself at the end of a segment (auto-pause).
+//  - Fast forward winds to the start of the next segment, then plays it.
+//  - Rewind winds back to the start of this segment (or the one before), then plays it.
+//  - A segment with "rewind": false can't be rewound while you're in it.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makeKeyCap, makeCounter } from './labelTexture.js';
@@ -56,8 +63,22 @@ export async function loadPlayer({ ui, anisotropy = 1 }) {
     busy: false,     // true during insert/eject animations
     position: 0,     // seconds into the current side
     counterZero: 0,  // where the counter was last reset
+    target: null,    // while winding: { at: seconds to stop at, thenPlay: true/false }
     onMessage: () => {}, // set by main.js to show a notice
+    onKey: () => {},     // set by main.js, e.g. to play a click sound
+    audioTime: () => null, // set by main.js: where the audio is, while it plays
   };
+
+  // ---------- Segments ----------
+  const side = () => deck.tape.data.sides[deck.tape.side];
+  const segments = () => side().segments ?? [{ start: 0, end: side().length, rewind: true }];
+  // The segment you're in, or the last one you passed if you're in the blank gap after it.
+  function currentSegment() {
+    const segs = segments();
+    let current = segs[0];
+    for (const seg of segs) if (deck.position >= seg.start - 0.01) current = seg;
+    return current;
+  }
 
   // Is the tape actually moving right now?
   deck.speed = () => (deck.mode === 'play' && deck.paused ? 0 : SPEED[deck.mode]);
@@ -65,20 +86,51 @@ export async function loadPlayer({ ui, anisotropy = 1 }) {
   function stop() {
     deck.mode = 'stopped';
     deck.paused = false;
+    deck.target = null;
+  }
+
+  function play() {
+    const seg = currentSegment();
+    if (deck.position >= seg.end - 0.05) {
+      // At the end of a segment (or in blank tape): there's nothing to play here.
+      const isLast = seg === segments().at(-1);
+      return deck.onMessage(isLast ? ui.messages.endOfSide : ui.messages.pressFastForward);
+    }
+    deck.mode = 'play';
+    deck.target = null;
+  }
+
+  function fastForward() {
+    const next = segments().find((seg) => seg.start > deck.position + 0.01);
+    deck.target = next ? { at: next.start, thenPlay: true } : { at: side().length, thenPlay: false };
+    deck.mode = 'fastForward';
+    deck.paused = false;
+  }
+
+  function rewind() {
+    if (currentSegment().rewind === false) return deck.onMessage(ui.messages.rewindLocked);
+    // Back to the start of this segment; if we're already right at it, the one before.
+    const earlier = segments().filter((seg) => seg.start < deck.position - 1);
+    const seg = earlier.at(-1);
+    deck.target = seg ? { at: seg.start, thenPlay: true } : { at: 0, thenPlay: false };
+    deck.mode = 'rewind';
+    deck.paused = false;
   }
 
   deck.press = (name) => {
     if (deck.busy) return;
     const key = keys[name];
     key.bump = 1; // quick press-and-release animation, even for keys that don't latch
+    deck.onKey(name);
 
     switch (name) {
       case 'Play':
       case 'FastForward':
       case 'Rewind':
         if (!deck.tape) return deck.onMessage(ui.messages.noTape);
-        deck.mode = name === 'Play' ? 'play' : name === 'FastForward' ? 'fastForward' : 'rewind';
-        if (name !== 'Play') deck.paused = false;
+        if (name === 'Play') play();
+        else if (name === 'FastForward') fastForward();
+        else rewind();
         break;
       case 'Pause':
         // Like a real deck: Pause latches on and off, but only holds the tape during play.
@@ -115,6 +167,7 @@ export async function loadPlayer({ ui, anisotropy = 1 }) {
     await openDoor(false);
     deck.tape = { cassette, data, side };
     deck.position = 0;
+    deck.target = null;
     deck.counterZero = 0;
     deck.busy = false;
   };
@@ -135,12 +188,26 @@ export async function loadPlayer({ ui, anisotropy = 1 }) {
   // ---------- Every frame ----------
   deck.update = (dt) => {
     if (deck.tape) {
-      const length = deck.tape.data.sides[deck.tape.side].length;
       const speed = deck.speed();
-      if (speed !== 0) {
-        deck.position = THREE.MathUtils.clamp(deck.position + speed * dt, 0, length);
-        // Auto-stop at either end of the tape, like a real deck.
-        if ((speed > 0 && deck.position >= length) || (speed < 0 && deck.position <= 0)) stop();
+      const audioTime = deck.audioTime();
+      if (deck.mode === 'play' && speed !== 0) {
+        // Playing: follow the audio's own clock when it's running, so subtitles match the sound.
+        deck.position = audioTime ?? deck.position + speed * dt;
+        const seg = currentSegment();
+        if (deck.position >= seg.end) {
+          deck.position = seg.end;
+          stop(); // auto-pause at the end of the segment
+        }
+      } else if (deck.target) {
+        // Winding towards a segment start (or an end of the tape).
+        deck.position += speed * dt;
+        const arrived = speed > 0 ? deck.position >= deck.target.at : deck.position <= deck.target.at;
+        if (arrived) {
+          deck.position = deck.target.at;
+          const thenPlay = deck.target.thenPlay;
+          stop();
+          if (thenPlay) deck.mode = 'play';
+        }
       }
       spinReels(deck.tape.cassette, dt, deck.speed() * REEL_SPIN);
     }

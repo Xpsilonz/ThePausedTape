@@ -188,3 +188,19 @@ canvas {
   50% { transform: translateX(8px); }
   75% { transform: translateX(-4px); }
 }
+
+/* ---------- Subtitles ---------- */
+.subtitles {
+  position: fixed;
+  left: 50%;
+  bottom: 14%;
+  transform: translateX(-50%);
+  width: min(46rem, 90vw);
+  text-align: center;
+  font-size: clamp(1.05rem, 2.2vw, 1.4rem);
+  line-height: 1.8;
+  color: #f1ead8;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.subtitles span { display: inline-block; } /* one word = one unbreakable box */
