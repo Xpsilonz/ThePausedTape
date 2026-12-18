@@ -9,6 +9,8 @@ import { tween, flyTo } from './tween.js';
 import { sideQuaternion, sideFacing } from './cassette.js';
 
 const HOLD_DISTANCE = 0.19; // metres in front of the camera
+const ZOOM_MIN = 0.075;     // closest you can bring it (for spotting small details)
+const ZOOM_MAX = 0.3;       // furthest away
 const DRAG_SPEED = 0.01;    // radians per pixel dragged
 const DIM = 0.65;           // how dark the room gets behind the held cassette (0–1)
 
@@ -29,7 +31,7 @@ export function createInspector({ scene, camera, canvas, cassette, deck, tape, t
     new THREE.PlaneGeometry(4, 4),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthWrite: false })
   );
-  dimmer.position.z = -HOLD_DISTANCE - 0.12;
+  dimmer.position.z = -ZOOM_MAX - 0.12; // always behind the cassette, however far it's zoomed
   dimmer.visible = false;
   camera.add(dimmer);
 
@@ -61,6 +63,7 @@ export function createInspector({ scene, camera, canvas, cassette, deck, tape, t
     if (inspector.state !== 'idle' || deck.tape || deck.busy) return;
     inspector.state = 'busy';
     clicker.setEnabled(false);
+    holder.position.z = -HOLD_DISTANCE; // start each pick-up at the normal distance
     const upSide = sideFacing(cassette, Y_AXIS); // keep whatever side was face-up facing you
     holder.attach(cassette.root); // keeps its world position; we then animate it to the holder
     const holdQuat = HOLD_A.clone().multiply(sideQuaternion(upSide));
@@ -114,33 +117,62 @@ export function createInspector({ scene, camera, canvas, cassette, deck, tape, t
     clicker.setEnabled(true);
   };
 
-  // ---------- Drag to rotate ----------
-  let dragging = null;
+  // ---------- Zoom ----------
+  // Zooming = moving the holder closer to / further from the camera.
+  function zoomBy(factor) {
+    const d = THREE.MathUtils.clamp(-holder.position.z * factor, ZOOM_MIN, ZOOM_MAX);
+    holder.position.z = -d;
+  }
+  canvas.addEventListener('wheel', (e) => {
+    if (inspector.state !== 'held') return;
+    e.preventDefault(); // don't scroll the page
+    zoomBy(Math.exp(e.deltaY * 0.001)); // scroll down = further, up = closer
+  }, { passive: false });
+
+  // ---------- Drag to rotate, pinch to zoom ----------
+  // We track every finger/mouse currently pressed. One pointer = rotate; two = pinch.
+  const pointers = new Map(); // pointerId → { x, y }
+  const pinchGap = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  let lastGap = 0;
+
   canvas.addEventListener('pointerdown', (e) => {
     if (inspector.state !== 'held') return;
-    dragging = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     canvas.setPointerCapture(e.pointerId); // keep getting moves even outside the canvas
     canvas.style.cursor = 'grabbing';
+    if (pointers.size === 2) lastGap = pinchGap();
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging || inspector.state !== 'held') return;
-    const dx = e.clientX - dragging.x;
-    const dy = e.clientY - dragging.y;
-    dragging = { x: e.clientX, y: e.clientY };
-    // Rotate around the screen's axes, so it turns the way your hand moves.
-    const q = cassette.root.quaternion;
-    q.premultiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, dx * DRAG_SPEED));
-    q.premultiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, dy * DRAG_SPEED));
+    const prev = pointers.get(e.pointerId);
+    if (!prev || inspector.state !== 'held') return;
+    const now = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, now);
+
+    if (pointers.size === 2) {
+      const gap = pinchGap();
+      if (lastGap > 0) zoomBy(lastGap / gap); // fingers apart = closer
+      lastGap = gap;
+    } else if (pointers.size === 1) {
+      // Rotate around the screen's axes, so it turns the way your hand moves.
+      const q = cassette.root.quaternion;
+      q.premultiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, (now.x - prev.x) * DRAG_SPEED));
+      q.premultiply(new THREE.Quaternion().setFromAxisAngle(X_AXIS, (now.y - prev.y) * DRAG_SPEED));
+    }
   });
-  const endDrag = () => {
-    dragging = null;
-    if (inspector.state === 'held') canvas.style.cursor = 'grab';
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    lastGap = 0;
+    if (inspector.state === 'held' && pointers.size === 0) canvas.style.cursor = 'grab';
   };
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
 
   // ---------- Keyboard ----------
   window.addEventListener('keydown', (e) => {
+    if (document.body.classList.contains('modal-open')) return; // e.g. typing a memory code
     if (e.key === 'f' || e.key === 'F') inspector.flip();
     if (e.key === 'Escape') inspector.putDown();
   });

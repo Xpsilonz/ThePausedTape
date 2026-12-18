@@ -7,3 +7,4 @@ async function loadJSON(path) {
 
 export const loadTape = (id) => loadJSON(`tapes/${id}.json`);
 export const loadUIText = (lang = 'th') => loadJSON(`ui.${lang}.json`);
+export const loadMemories = () => loadJSON('memories.json');

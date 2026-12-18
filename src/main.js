@@ -16,11 +16,12 @@ import { addLighting } from './lighting.js';
 import { loadFonts } from './fonts.js';
 import { loadCassette, applyLabels, heightOf } from './cassette.js';
 import { loadPlayer } from './player.js';
-import { loadTape, loadUIText } from './content.js';
+import { loadTape, loadUIText, loadMemories } from './content.js';
 import { createClicker } from './interaction.js';
 import { updateTweens } from './tween.js';
 import { setHiddenMessage, showToast, createInspectPanel, hideLoading } from './hud.js';
 import { createInspector } from './inspect.js';
+import { createMemoryRetrieval } from './memory.js';
 
 // Fonts first: textures drawn before this would have broken Thai text.
 await loadFonts();
@@ -31,9 +32,10 @@ const anisotropy = renderer.capabilities.getMaxAnisotropy();
 const { tableTopY } = buildRoom(scene);
 
 // Load content and models at the same time.
-const [ui, tape, cassette] = await Promise.all([
+const [ui, tape, memories, cassette] = await Promise.all([
   loadUIText('th'),
   loadTape('placeholder'),
+  loadMemories(),
   loadCassette(),
 ]);
 const deck = await loadPlayer({ ui, anisotropy });
@@ -66,6 +68,13 @@ for (const [name, key] of Object.entries(deck.keys)) {
   clicker.add(key.mesh, () => deck.press(name));
 }
 deck.onMessage = showToast;
+
+// ---------- Retrieve a memory (clue codes) ----------
+createMemoryRetrieval({
+  text: ui.memory,
+  memories: memories.memories,
+  onFound: (code) => console.log(`Memory #${code} retrieved`), // later: unlock tapes, log evidence
+});
 
 // ---------- Every frame ----------
 stage.onUpdate((dt) => {

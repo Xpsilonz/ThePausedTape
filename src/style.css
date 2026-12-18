@@ -20,7 +20,10 @@ html, body {
   height: 100%;
 }
 
-canvas { display: block; }
+canvas {
+  display: block;
+  touch-action: none; /* let our code handle touch drags and pinches instead of the browser */
+}
 
 /* ---------- HUD (2D text over the 3D view) ---------- */
 #hud {
@@ -111,3 +114,77 @@ canvas { display: block; }
   animation: spin 1.6s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Retrieve a memory ---------- */
+[hidden] { display: none !important; }
+
+.memory-open {
+  position: fixed;
+  top: 1.2rem;
+  right: 1.2rem;
+  font: inherit;
+  color: #e8dfcc;
+  background: rgba(30, 24, 18, 0.75);
+  border: 1px solid rgba(232, 223, 204, 0.3);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+.memory-open:hover { background: rgba(70, 52, 36, 0.85); }
+
+.memory-modal {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+.memory-modal.show { display: grid; }
+
+.memory-card {
+  min-width: min(22rem, 90vw);
+  max-width: min(32rem, 92vw);
+  padding: 1.6rem 1.8rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  background: #e8dcc0;           /* old paper */
+  color: #2a2218;
+  border-radius: 4px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.memory-prompt { font-size: 1.1rem; }
+.memory-input {
+  width: 8ch;
+  font: 600 2rem var(--font-body);
+  text-align: center;
+  letter-spacing: 0.2em;
+  padding: 0.3rem;
+  border: none;
+  border-bottom: 2px solid #2a2218;
+  background: transparent;
+  outline: none;
+}
+.memory-wrong { min-height: 1.4em; font-family: var(--font-hand); color: #7a3b2a; }
+.memory-actions { display: flex; gap: 0.8rem; }
+.memory-actions button {
+  font: inherit;
+  padding: 0.4rem 1.2rem;
+  border: 1px solid #2a2218;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.memory-actions button:hover { background: rgba(42, 34, 24, 0.1); }
+.memory-code { font-size: 0.9rem; opacity: 0.6; }
+.memory-title { font-family: var(--font-hand); font-size: 1.6rem; font-weight: 600; }
+.memory-image { max-width: 100%; max-height: 50vh; }
+.memory-text { font-family: var(--font-hand); line-height: 1.7; text-align: center; }
+
+.shake { animation: shake 0.35s; }
+@keyframes shake {
+  25% { transform: translateX(-8px); }
+  50% { transform: translateX(8px); }
+  75% { transform: translateX(-4px); }
+}
